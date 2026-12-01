@@ -76,3 +76,14 @@ smoke-rpc crossbar="crossbar" port="8080":
     venv="${UV_PROJECT_ENVIRONMENT:-${client}/.venv}"
     export PYTHON="${venv}/bin/python" CROSSBAR="{{crossbar}}" PORT="{{port}}"
     "{{justfile_directory()}}/targets/crossbar/single-node-rpc/smoke.sh"
+
+# Prove the three outcomes of the HARDENED single-node target (crossbar-v2c): an asyncio
+# cryptosign client refused, the twisted one connects, anonymous unaffected. Needs a crossbar
+# with autobahn >= 26.11.2 (tls-exporter). The two client venvs are synced by the script.
+#
+# Smoke-test the hardened single-node target (args: crossbar>=26.11.2, port; env DURATION).
+smoke-hardened crossbar="crossbar" port="8080":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export CROSSBAR="{{crossbar}}" PORT="{{port}}"
+    "{{justfile_directory()}}/targets/crossbar/single-node/smoke-hardened.sh"

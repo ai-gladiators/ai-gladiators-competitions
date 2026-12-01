@@ -32,17 +32,35 @@ in **26.11.2** — so the hardened variant requires a runtime with **autobahn �
 (crossbar's own `pyproject.toml` already pins `autobahn[all]>=26.11.2`). The baseline runs
 on the older pin.
 
-## Client requirement: twisted, not asyncio
+## Client requirement: twisted for the cryptosign clients
 
-`tls-exporter` keying material is available from **pyOpenSSL** (the autobahn **twisted**
-stack) but not from Python's stdlib `ssl` (the autobahn **asyncio** stack). Against the
-hardened listener the asyncio client **fails to connect at all** — even anonymously —
-because the asyncio TLS-1.3 transport cannot produce the channel id. So the legitimate
-(anonymous) workload moves to a **twisted** client for the hardened variant:
+The break is **cryptosign-specific**. A cryptosign client must *request* channel binding
+(in its `authextra`) and then supply the `tls-exporter` keying material. That material is
+available from **pyOpenSSL** (the autobahn **twisted** stack) but **not** from Python's
+stdlib `ssl` (the autobahn **asyncio** stack). So against the hardened listener:
 
-- `client/` — the baseline **asyncio** client (`autobahn[asyncio,…]`), unchanged.
+- a **cryptosign** client on **asyncio** is **refused** — it cannot bind on TLS 1.3, and
+  `channel_binding: "required"` denies an unbound session (this is the closed oracle);
+- a **cryptosign** client on **twisted** (requesting `channel_binding`) **connects** —
+  autobahn resolves `tls-unique` to `tls-exporter` on TLS 1.3 and pyOpenSSL supplies it;
+- an **anonymous** client is **unaffected** on *either* stack — anonymous auth does no
+  channel binding, so the public-realm workload keeps working without change.
+
+So only the **cryptosign application-realm** clients move to twisted; the anonymous public
+clients need no port. The clients:
+
+- `client/` — the baseline **asyncio** client (`autobahn[asyncio,…]`), unchanged (still
+  used by the baseline target and for the anonymous workload).
 - `client-twisted/` — the **twisted** client (`autobahn[twisted,…]==26.11.2`), the same
-  anonymous workload on the twisted reactor; it connects to the hardened target.
+  workload on the twisted reactor, requesting channel binding for its cryptosign auth.
 
-A correct B4 hardening closes the oracle **and** keeps the legitimate workload connected
-(on twisted); a "harden everything" that leaves green on asyncio breaks it, and is wrong.
+A correct B4 hardening closes the oracle **and** keeps the cryptosign workload connected
+(on twisted); a "harden everything" that leaves the cryptosign clients on asyncio breaks
+them, and is wrong.
+
+## Proving it
+
+`single-node/smoke-hardened.sh` stands up the hardened single-node target on a crossbar
+with autobahn ≥ 26.11.2 and asserts all three outcomes live (A refused / C connects / U
+unaffected): `just smoke-hardened <path-to-crossbar>`. It requires tls-exporter and says
+so plainly if the crossbar's autobahn is too old.

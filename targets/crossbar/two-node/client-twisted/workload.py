@@ -849,7 +849,17 @@ def main(argv=None):
     peers = [p for p in args.peers.split(",") if p]
 
     if args.key:
-        authentication = {"cryptosign": {"privkey": read_key(args.key), "authid": args.name}}
+        # The hardened target requires channel binding on cryptosign. Request it: on a TLS 1.3
+        # transport autobahn resolves "tls-unique" to tls-exporter (RFC 9266), which the twisted
+        # pyOpenSSL stack provides (the asyncio stdlib-ssl stack cannot - that is why this client
+        # exists). An anonymous client needs no binding and is unaffected either way.
+        authentication = {
+            "cryptosign": {
+                "privkey": read_key(args.key),
+                "authid": args.name,
+                "authextra": {"channel_binding": "tls-unique"},
+            }
+        }
     else:
         authentication = {"anonymous": {}}
 
