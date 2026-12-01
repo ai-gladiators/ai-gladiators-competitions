@@ -205,23 +205,30 @@ def event_fields(topic, args, kwargs, details, my_realm, ticks):
 # --- the twisted equivalents of the asyncio plumbing --------------------------------
 
 class _LeaveEvent:
-    """A one-shot event a workload waits on to wake early from a sleep (competitions#15).
-
-    The twisted equivalent of the baseline's asyncio.Event, narrowed to how the workload
-    uses it: a single sleeper at a time (the loop is sequential). `set()` interrupts the
-    sleep in flight by cancelling it; `is_set()` is checked after every wake."""
+    """A one-shot event the workload (and any concurrent loop, e.g. the RPC probe) waits on
+    to wake early from a sleep (competitions#15). The twisted equivalent of the baseline's
+    asyncio.Event: `set()` fires once and cancels every sleep in flight; `is_set()` is
+    checked after every wake. It tracks a SET of sleepers, so several loops may wait at once."""
 
     def __init__(self):
         self._fired = False
-        self._current = None  # the deferLater the workload is sleeping on, to interrupt
+        self._sleepers = set()
 
     def is_set(self):
         return self._fired
 
     def set(self):
         self._fired = True
-        if self._current is not None and not self._current.called:
-            self._current.cancel()
+        for d in list(self._sleepers):
+            if not d.called:
+                d.cancel()
+        self._sleepers.clear()
+
+    def _add(self, d):
+        self._sleepers.add(d)
+
+    def _remove(self, d):
+        self._sleepers.discard(d)
 
 
 async def _sleep_or_left(left, timeout):
@@ -229,14 +236,14 @@ async def _sleep_or_left(left, timeout):
     if left.is_set():
         return True
     d = deferLater(reactor, timeout, lambda: None)
-    left._current = d
+    left._add(d)
     try:
         await d
         return left.is_set()
     except CancelledError:
         return True
     finally:
-        left._current = None
+        left._remove(d)
 
 
 async def workload_loop(session, left, rng, rate, peers, call_once, publish_once, stopping):
