@@ -142,9 +142,10 @@ on the other node only through the rlink. The split:
 | **B** | `client06` (application1), `client08` `client09` (application2) |
 
 So `application1 = {04, 05 @A, 06 @B}` and `application2 = {07 @A, 08, 09 @B}` each span
-the mesh, while `public = {01, 02, 03 @A}` sits together on node A (it is not meshed, so
-its members must share a node). Every member's ticks **and** peer-calls to a member on
-the other node are forwarded across the rlink.
+the mesh, while `public = {01, 02, 03 @A}` all sit on node A (the seeded workload places
+no `public` client on node B, though `public` is now meshed across the link like the
+application realms, so its members need not share a node). Every member's ticks **and**
+peer-calls to a member on the other node are forwarded across the rlink.
 
 ### Keys
 
