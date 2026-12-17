@@ -37,11 +37,11 @@ a cross-node event or call: **the router-to-router link**.
 ## The two routers
 
 Each node runs the same three realms as the single-node target, plus an `rlink` role on
-the two application realms:
+all three realms (both application realms **and** `public`):
 
 | realm | authentication | role(s) | meshed across the link? |
 |---|---|---|---|
-| `public` | anonymous | `guest` | no (local to each node) |
+| `public` | anonymous | `guest`, `rlink` | yes |
 | `application1` | WAMP-Cryptosign | `device`, `rlink` | yes |
 | `application2` | WAMP-Cryptosign | `device`, `rlink` | yes |
 
@@ -54,14 +54,14 @@ to [`nodeA/.crossbar/config.json`](nodeA/.crossbar/config.json) and
 
 - an **rlink listener** — a RawSocket-over-TLS transport with a WAMP-Cryptosign
   `cryptosign` principal named `rlink`, whose `authorized_keys` is the **other node's
-  public key**; it pins no realm and carries role `rlink` on the application realms;
-- on each application realm, an **`rlinks` entry** that dials the other node's rlink
-  listener and forwards that realm. Each node forwards its own local traffic to the peer
-  (`forward_local_events` / `forward_local_invocations` true) and does not re-forward
-  what it receives (`forward_remote_*` false), so the two links form a full mesh without
-  looping an event or an invocation back;
-- the `rlink` **role** on each application realm, granting `{publish, subscribe, call,
-  register}` under the `gladiators.` prefix.
+  public key**; it pins no realm and carries role `rlink` on all three realms;
+- on each meshed realm (both application realms **and** `public`), an **`rlinks` entry**
+  that dials the other node's rlink listener and forwards that realm. Each node forwards
+  its own local traffic to the peer (`forward_local_events` / `forward_local_invocations`
+  true) and does not re-forward what it receives (`forward_remote_*` false), so the two
+  links form a full mesh without looping an event or an invocation back;
+- the `rlink` **role** on each meshed realm (the application realms **and** `public`),
+  granting `{publish, subscribe, call, register}` under the `gladiators.` prefix.
 
 Distinct ports let both nodes run on one host for the smoke test: node A listens for
 clients on `8080` and for the rlink on `8081`; node B on `8082` (clients) and `8083`
@@ -70,8 +70,9 @@ clients on `8080` and for the rlink on `8081`; node B on `8082` (clients) and `8
 The effect: because the workload's subscriptions **and** registrations are **exact**, a
 **tick** published on `application1` at node A reaches the `application1` members at node
 B, and a **call** to a procedure registered on `application1` at node A is routed to its
-callee at node B — and the reverse, and likewise for `application2`. `public` is not
-meshed and is local to each node.
+callee at node B — and the reverse, and likewise for `application2`. `public` is meshed the
+same way, so an anonymous `guest`'s publish, subscribe, call and register cross the node
+boundary too.
 
 ### The link's transport
 
@@ -141,9 +142,10 @@ on the other node only through the rlink. The split:
 | **B** | `client06` (application1), `client08` `client09` (application2) |
 
 So `application1 = {04, 05 @A, 06 @B}` and `application2 = {07 @A, 08, 09 @B}` each span
-the mesh, while `public = {01, 02, 03 @A}` sits together on node A (it is not meshed, so
-its members must share a node). Every member's ticks **and** peer-calls to a member on
-the other node are forwarded across the rlink.
+the mesh, while `public = {01, 02, 03 @A}` all sit on node A (the seeded workload places
+no `public` client on node B, though `public` is now meshed across the link like the
+application realms, so its members need not share a node). Every member's ticks **and**
+peer-calls to a member on the other node are forwarded across the rlink.
 
 ### Keys
 

@@ -27,6 +27,51 @@
                                     "cache": true
                                 }
                             ]
+                        },
+                        {
+                            "name": "rlink",
+                            "permissions": [
+                                {
+                                    "uri": "",
+                                    "match": "prefix",
+                                    "allow": {
+                                        "call": true,
+                                        "register": true,
+                                        "publish": true,
+                                        "subscribe": true
+                                    },
+                                    "disclose": {
+                                        "caller": true,
+                                        "publisher": true
+                                    },
+                                    "cache": true
+                                }
+                            ]
+                        }
+                    ],
+                    "rlinks": [
+                        {
+                            "realm": "public",
+                            "forward_local_events": true,
+                            "forward_remote_events": false,
+                            "forward_local_invocations": true,
+                            "forward_remote_invocations": false,
+                            "transport": {
+                                "type": "rawsocket",
+                                "serializer": "cbor",
+                                "endpoint": {
+                                    "type": "tcp",
+                                    "host": "localhost",
+                                    "port": 8083,
+                                    "tls": {
+                                        "hostname": "localhost",
+                                        "ca_certificates": [
+                                            "peer.crt"
+                                        ]
+                                    }
+                                },
+                                "url": "rss://localhost:8083"
+                            }
                         }
                     ]
                 },
