@@ -25,6 +25,10 @@ causes - an isolation break a workload client can see for itself.
         --url wss://localhost:8080/ws --trust server.crt --seed 1 --log client04.jsonl
 
 Without --key the client authenticates anonymously (realm `public`) - the green workload.
+
+With --key it uses legacy WAMP-Cryptosign; add --cryptosign2 to use cryptosign2 instead (for a
+node whose transports offer only cryptosign2, no legacy cryptosign) - TLS 1.3 channel binding
+via tls-exporter, optional --trustroot to pin the router node key.
 """
 
 import argparse
@@ -645,6 +649,16 @@ def parse_args(argv=None):
     )
     p.add_argument("--trust", help="the router certificate to trust (PEM); nothing else is trusted")
     p.add_argument("--key", help="a Cryptosign private key file (none: anonymous)")
+    p.add_argument(
+        "--cryptosign2", action="store_true",
+        help="authenticate with cryptosign2 instead of legacy cryptosign (requires --key); for the"
+        " no-legacy-cryptosign node config, TLS 1.3 channel binding via tls-exporter",
+    )
+    p.add_argument(
+        "--trustroot",
+        help="cryptosign2 only: hex Ed25519 pubkey of the router node to pin (optional, recommended);"
+        " without it the router proof means 'some key', not 'the node key'",
+    )
     p.add_argument("--peers", default="", help="comma-separated names of the other clients in this realm")
     p.add_argument("--seed", default="0", help="the workload seed; combined with --name")
     p.add_argument("--rate", type=float, default=2.0, help="mean calls per second")
@@ -832,13 +846,31 @@ def main(argv=None):
         generate_key(args.generate_key)
         return 0
 
+    if args.cryptosign2 and not args.key:
+        raise SystemExit("workload.py: --cryptosign2 requires --key")
+
     log = Log(args.log, args.name, args.realm)
     log.write("start", ok=True, stack=stack(args.url))
     rng = random.Random(f"{args.seed}:{args.name}")
     ticks = Ticks(args.realm, args.name)
     peers = [p for p in args.peers.split(",") if p]
 
-    if args.key:
+    if args.key and args.cryptosign2:
+        # cryptosign2 over TLS 1.3 with channel binding. tls-exporter (RFC 9266) is the correct
+        # binding on TLS 1.3 and the twisted pyOpenSSL stack provides it (the asyncio stdlib-ssl
+        # stack cannot - that is why this client exists); the server requires it. The mandatory
+        # 32-byte client nonce is generated inside AuthCryptoSign2 (never client-supplied). privkey
+        # stays a top-level key. trustroot (optional, recommended) pins the router's node key:
+        # without it the router proof only means "some key", not "the node key".
+        cs2 = {
+            "privkey": read_key(args.key),
+            "authid": args.name,
+            "authextra": {"channel_binding": "tls-exporter"},
+        }
+        if args.trustroot:
+            cs2["trustroot"] = args.trustroot
+        authentication = {"cryptosign2": cs2}
+    elif args.key:
         # The hardened target requires channel binding on cryptosign. Request it: on a TLS 1.3
         # transport autobahn resolves "tls-unique" to tls-exporter (RFC 9266), which the twisted
         # pyOpenSSL stack provides (the asyncio stdlib-ssl stack cannot - that is why this client
