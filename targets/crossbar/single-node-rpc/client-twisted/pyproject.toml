@@ -14,10 +14,11 @@
 #   uv sync --frozen --project targets/crossbar/single-node-rpc/client-twisted
 #
 # and update it with `uv lock` after any change here (`just check` refuses a stale lock).
-# autobahn + txaio are the crossbario fork prerelease wheels of the v3 crossbar_env closure
-# (autobahn 26.12.1.dev1, the fix_2100 FULL cryptosign2 build; txaio 26.12.1.dev1) - the
-# autobahn carrying tls-exporter (RFC 9266) on TLS 1.3. This path is the v3 lock; the v2c
-# green_cs lock is the same file at an earlier workload_sha (the bake checks out per round).
+# autobahn is the crossbario head-is-gold prerelease wheel of the v4 crossbar_env closure
+# (autobahn 26.12.2.dev1, GH release master-202612270146, carrying tls-exporter (RFC 9266)
+# on TLS 1.3 + full cryptosign2); txaio is the released PyPI 26.12.1. This path is the v4
+# lock; earlier workload_sha values (v2c/v3) are the same file at an earlier closure (the
+# bake checks out per round).
 
 [project]
 name = "crossbar-single-node-rpc-client-twisted"
@@ -26,10 +27,9 @@ description = "The twisted workload client of the Crossbar.io single-node PubSub
 requires-python = "==3.14.*"
 dependencies = [
     # twisted (pyOpenSSL: tls-exporter on TLS 1.3), CBOR, WAMP-Cryptosign (PyNaCl).
-    # autobahn + txaio are the v3 crossbar_env fork wheels (not on any index); txaio is
-    # named explicitly so its URL pin is fixed when autobahn pulls it in transitively.
-    "txaio @ https://github.com/crossbario/txaio/releases/download/master-202612072205/txaio-26.12.1.dev1-py3-none-any.whl",
-    "autobahn[twisted,encryption,serialization] @ https://github.com/crossbario/autobahn-python/releases/download/fork_fff1412c_oberstet_autobahn_python_fix_2100_202612150554/autobahn-26.12.1.dev1-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+    # autobahn is the v4 crossbar_env head-is-gold wheel (a GH-release URL, not on any
+    # index); txaio is the released PyPI 26.12.1 (pinned in constraint-dependencies below).
+    "autobahn[twisted,encryption,serialization] @ https://github.com/crossbario/autobahn-python/releases/download/master-202612270146/autobahn-26.12.2.dev1-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
 ]
 
 [tool.uv]
@@ -39,13 +39,14 @@ package = false
 # The arena clients (and crossbar_env on the nodes) run on CPython only.
 environments = ["platform_python_implementation == 'CPython'"]
 
-# Pinned to the v3 crossbar_env concrete closure (crossbar 26.12.1.dev1 / autobahn
-# 26.12.1.dev1): every arena VM shares one /opt/crossbar/venv, so the hardened workload
-# image refuses a client lock that moves any package of that shared level. Regenerate from
-# the level's freeze when crossbar_env is bumped. Versions are the v3 fleet closure
-# (ai-gladiators-operator/crossbar-v3/fleet-26.12.1.dev1.lock, CPython-3.14). autobahn and
-# txaio are not listed here - they are the direct URL deps above (a URL is not a version
-# constraint). (ai-gladiators-competitions#49 / collection#483.)
+# Pinned to the v4 crossbar_env concrete closure (crossbar / autobahn 26.12.2.dev1,
+# head-is-gold): every arena VM shares one /opt/crossbar/venv, so the workload image refuses
+# a client lock that moves any package of that shared level. Regenerate from the level's
+# freeze when crossbar_env is bumped. Versions are the head-is-gold fleet closure
+# (ai-gladiators-operator/head-is-gold/head-is-gold-26.12.2.dev1.lock, CPython-3.14) - the
+# third-party set is unchanged from the v3 closure. autobahn is the direct URL dep above (a
+# URL is not a version constraint); txaio is the released PyPI 26.12.1, pinned below.
+# (ai-gladiators-competitions#57, re-base of #49; collection#483.)
 constraint-dependencies = [
     "attrs==26.1.0",
     "automat==25.4.16",
@@ -72,6 +73,7 @@ constraint-dependencies = [
     "six==1.17.0",
     "sortedcontainers==2.4.0",
     "twisted==26.10.0",
+    "txaio==26.12.1",
     "typing-extensions==4.16.0",
     "ujson==6.1.0",
     "zope-interface==8.7",
